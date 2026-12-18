@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>لوحة التحكم | ديوان العرب</title>
+<style>
+:root{--bg:#0f120e;--panel:#1a1e17;--panel2:#232820;--gold:#c9a568;--gold2:#ead4a6;--text:#eee9dd;--muted:#a9a18f;--line:#39392c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI",Tahoma,Arial,sans-serif;line-height:1.6}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 4%;border-bottom:1px solid var(--line);background:#161913}
+h1{margin:0;font-size:20px;color:var(--gold2)}
+.tools{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13px}
+.tools a,.tools button{background:transparent;border:1px solid var(--gold);color:var(--gold2);padding:6px 14px;border-radius:6px;font:inherit;text-decoration:none;cursor:pointer}
+main{max-width:1180px;margin:auto;padding:22px 4%}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.kpi,.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.kpi strong{display:block;font-size:30px;color:var(--gold);line-height:1.2}
+.kpi span,.muted{color:var(--muted);font-size:13px}
+.row{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:12px}
+.row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:12px}
+h2{margin:0 0 12px;font-size:15px;color:var(--gold2)}
+.bar{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:13px}
+.bar i{display:block;height:8px;border-radius:4px;background:var(--gold);min-width:3px}
+.bar .t{flex:1;background:var(--panel2);border-radius:4px}
+.bar b{min-width:26px;text-align:left;color:var(--gold2)}
+.bar span.k{width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--gold2);background:var(--panel2);font-weight:600}
+.tag{font-size:11px;border:1px solid var(--gold);color:var(--gold2);border-radius:10px;padding:0 8px}
+svg text{fill:var(--muted);font-size:10px}
+@media(max-width:800px){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+ <h1>لوحة تحكم ديوان العرب</h1>
+ <div class="tools"><span id="upd">—</span><button onclick="load()">تحديث</button><a id="csv" href="#">تصدير CSV</a><a href="/">الموقع</a></div>
+</header>
+<main>
+ <div class="kpis" id="kpis"></div>
+ <div class="row">
+  <div class="box"><h2>الزيارات في آخر 14 يومًا</h2><svg id="chart" viewBox="0 0 560 190" width="100%"></svg></div>
+  <div class="box"><h2>أكثر عمليات البحث</h2><div id="topq"></div></div>
+ </div>
+ <div class="row3">
+  <div class="box"><h2>المتصفحات</h2><div id="browsers"></div></div>
+  <div class="box"><h2>أنظمة التشغيل</h2><div id="os"></div></div>
+  <div class="box"><h2>اللغات</h2><div id="langs"></div></div>
+ </div>
+ <div class="row" style="grid-template-columns:1.6fr 1fr">
+  <div class="box"><h2>آخر الزيارات</h2><div class="scroll"><table id="recent"></table></div></div>
+  <div class="box"><h2>آخر عمليات البحث</h2><div class="scroll"><table id="rq"></table></div></div>
+ </div>
+</main>
+<script>
+const key = new URLSearchParams(location.search).get("key") || "";
+document.getElementById("csv").href = "/dashboard/export.csv?key=" + encodeURIComponent(key);
+const esc = s => String(s ?? "—").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = ts => new Date(ts * 1000).toLocaleString("ar-SA", {dateStyle:"short", timeStyle:"short"});
+const n = v => Number(v).toLocaleString("ar-SA");
+function bars(id, rows){
+  const max = Math.max(1, ...rows.map(r => r.n));
+  document.getElementById(id).innerHTML = rows.length ? rows.map(r =>
+    `<div class="bar"><span class="k" title="${esc(r.k)}">${esc(r.k)}</span><div class="t"><i style="width:${r.n/max*100}%"></i></div><b>${n(r.n)}</b></div>`
+  ).join("") : '<span class="muted">لا توجد بيانات بعد</span>';
+}
+async function load(){
+  const r = await fetch("/dashboard/data?key=" + encodeURIComponent(key));
+  if(!r.ok){ document.body.innerHTML = "<p style='padding:30px'>غير مصرّح</p>"; return; }
+  const d = await r.json();
+  document.getElementById("kpis").innerHTML = [
+    [d.total,"إجمالي الزيارات"],[d.today,"زيارات اليوم"],[d.unique,"زوار فريدون (IP)"],[d.searches,"عمليات البحث"],[d.ai,"بحث بالذكاء الاصطناعي"]
+  ].map(([v,l]) => `<div class="kpi"><strong>${n(v)}</strong><span>${l}</span></div>`).join("");
+  const max = Math.max(1, ...d.days.map(x => x.n)), w = 560/d.days.length;
+  document.getElementById("chart").innerHTML = d.days.map((x,i) => {
+    const h = x.n/max*140;
+    return `<rect x="${i*w+6}" y="${160-h}" width="${w-12}" height="${h}" rx="3" fill="#c9a568"/>
+     <text x="${i*w+w/2}" y="${154-h}" text-anchor="middle">${x.n||""}</text>
+     <text x="${i*w+w/2}" y="178" text-anchor="middle">${x.d.slice(3)}</text>`;
+  }).join("");
+  bars("topq", d.top_q); bars("browsers", d.browsers); bars("os", d.os); bars("langs", d.languages);
+  document.getElementById("recent").innerHTML = "<tr><th>الوقت</th><th>IP</th><th>المتصفح</th><th>النظام</th><th>اللغة</th></tr>" +
+    d.recent.map(v => `<tr><td>${fmt(v.ts)}</td><td>${esc(v.ip)}</td><td>${esc(v.browser)}</td><td>${esc(v.os)}</td><td>${esc(v.language)}</td></tr>`).join("");
+  document.getElementById("rq").innerHTML = "<tr><th>الوقت</th><th>السؤال</th><th>النوع</th></tr>" +
+    d.recent_q.map(v => `<tr><td>${fmt(v.ts)}</td><td>${esc(v.q)}</td><td><span class="tag">${v.mode === "ai" ? "ذكي" : "عادي"}</span></td></tr>`).join("");
+  document.getElementById("upd").textContent = "آخر تحديث: " + new Date().toLocaleTimeString("ar-SA");
+}
+load(); setInterval(load, 30000);
+</script>
+</body>
+</html>
